@@ -1,0 +1,26 @@
+# ---
+# schema: .sigmaos-component JSON schema
+# ---
+
+[component]
+name = "sigmaos-defrag"
+kind = "system_tool"
+version = "0.1.0"
+format = "bash"
+id = "sigmaos-defrag"
+license = "GPL-3.0-or-later"
+description = "Filesystem defragmentation/balancing — btrfs balance, f2fs defrag, ext4 e4defrag; filesystem-aware with interactive confirm."
+
+[component.metadata]
+category = "sigmaos"
+branch = "main"
+docs = "github-wiki"
+
+[contract]
+provides = ["storage_maintenance"]
+depends_on = []
+
+[maturity]
+status = "Stable"
+test_evidence = "bash -n clean; status/analyze verified on ext4 root"
+next_milestone = ""

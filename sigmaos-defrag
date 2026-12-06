@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# sigmaos-defrag — filesystem defragmentation/balancing for SigmaOS.
+# filesystem-aware: btrfs balance, f2fs defrag, ext4 e4defrag/fstrim hints.
+# Never runs destructive options; everything is opt-in per command.
+#
+# Commands:
+#   sigmaos-defrag status     Show filesystem types and defrag/balance state
+#   sigmaos-defrag analyze    Report fragmentation per mounted filesystem
+#   sigmaos-defrag run [PATH] Optimize PATH (default: /home) — asks first
+#   -h, --help                Show this help
+#
+# Exit code: 0 ok, 1 usage error, 2 tools missing.
+
+set -u
+PROG="sigmaos-defrag"
+SUDO="${SIGMAOS_SUDO:-sudo}"
+
+usage() {
+    cat <<EOF
+Usage: $PROG <command> [PATH]
+
+  status     Show filesystem types and optimization state
+  analyze    Report per-filesystem fragmentation/balance info
+  run [PATH] Defragment/balance PATH (default: \$HOME) — interactive confirm
+  -h, --help Show this help
+EOF
+}
+
+fs_type_of() { findmnt -no FSTYPE -T "$1" 2>/dev/null | head -1; }
+
+cmd_status() {
+    echo "== Filesystems =="
+    findmnt -rn -o TARGET,FSTYPE,SIZE,USE% | grep -vE ' (tmpfs|devtmpfs|squashfs|overlay|efivarfs|securityfs|debugfs|tracefs|configfs|fusectl|pstore|bpf|hugetlbfs|mqueue|ramfs|autofs|binfmt_misc|nsfs|proc|sysfs|devpts|cgroup2|cgroup) ' | head -20
+    echo
+    echo "== Optimization tools =="
+    for t in btrfs f2fsck fstrim e4defrag; do
+        command -v "$t" >/dev/null 2>&1 && echo "  $t: yes" || echo "  $t: no"
+    done
+}
+
+cmd_analyze() {
+    local target="${1:-/}"
+    local fstype
+    fstype=$(fs_type_of "$target")
+    echo "Target: $target ($fstype)"
+    case "$fstype" in
+        btrfs)
+            echo "-- btrfs filesystem usage --"
+            "$SUDO" btrfs filesystem usage -T "$target" 2>/dev/null | head -20 || true
+            echo "-- balance status --"
+            "$SUDO" btrfs balance status "$target" 2>/dev/null || true
+            ;;
+        f2fs)
+            echo "-- f2fs defrag fragment info --"
+            "$SUDO" f2fs_io defragment -i "$target" 2>/dev/null | head -20 || \
+                echo "  (f2fs_io not available or not f2fs)"
+            ;;
+        ext4|ext3|ext2|xfs)
+            echo "-- TRIM/discard support --"
+            lsblk -D -o NAME,DISC-GRAN,DISC-MAX 2>/dev/null | head -10
+            echo "-- note: ext4/xfs don't expose userspace fragmentation stats;"
+            echo "  periodic fstrim (sigmaos-trim) is the recommended maintenance."
+            ;;
+        vfat|exfat|ntfs|ntfs3)
+            echo "Filesystem '$fstype' has no defragmentation tool; leave as-is."
+            ;;
+        *)
+            echo "Unknown or virtual filesystem '$fstype' — nothing to do."
+            ;;
+    esac
+}
+
+cmd_run() {
+    local target="${1:-$HOME}"
+    [[ -d "$target" ]] || { echo "$PROG: not a directory: $target" >&2; return 1; }
+    local fstype
+    fstype=$(fs_type_of "$target")
+    echo "Filesystem: $fstype on $target"
+    case "$fstype" in
+        btrfs)
+            echo "This runs: btrfs balance start -dusage=50 '$target'"
+            echo "(balances only data chunks over 50% full — safe, non-destructive)"
+            read -rp "Continue? [y/N] " ans
+            [[ "$ans" =~ ^[Yy] ]] || { echo "Aborted."; return 1; }
+            "$SUDO" btrfs balance start -dusage=50 "$target"
+            ;;
+        f2fs)
+            echo "This runs: f2fs_io defragment on files under $target"
+            read -rp "Continue? [y/N] " ans
+            [[ "$ans" =~ ^[Yy] ]] || { echo "Aborted."; return 1; }
+            command -v f2fs_io >/dev/null 2>&1 || { echo "f2fs_io not installed" >&2; return 2; }
+            find "$target" -xdev -type f -print0 2>/dev/null | xargs -0 -r -n50 "$SUDO" f2fs_io defragment -f
+            ;;
+        ext4|ext3|ext2)
+            echo "ext4: running e4defrag -r -v on $target (may take a while)"
+            read -rp "Continue? [y/N] " ans
+            [[ "$ans" =~ ^[Yy] ]] || { echo "Aborted."; return 1; }
+            command -v e4defrag >/dev/null 2>&1 || { echo "e4defrag not installed" >&2; return 2; }
+            "$SUDO" e4defrag -r -v "$target" | tail -10
+            ;;
+        *)
+            echo "Filesystem '$fstype' has no defrag operation; try 'sigmaos-trim' for SSD discard."
+            return 1 ;;
+    esac
+}
+
+case "${1:-status}" in
+    status)   cmd_status ;;
+    analyze)  shift; cmd_analyze "$@" ;;
+    run)      shift; cmd_run "$@" ;;
+    -h|--help|help) usage; exit 0 ;;
+    *) echo "$PROG: unknown command: $1" >&2; usage >&2; exit 1 ;;
+esac
