@@ -1,6 +1,6 @@
 ---
 name: sigmaos-defrag-maintenance
-description: Maintain SigmaOS-defrag (sigmaos): Filesystem defragmentation/balancing — btrfs balance, f2fs defrag, ext4 e4defrag; filesystem-aware with interactive confirm.
+description: "Maintain SigmaOS-defrag (sigmaos): Filesystem defragmentation/balancing — btrfs balance, f2fs defrag, ext4 e4defrag; filesystem-aware with interactive confirm."
 ---
 
 # SigmaOS-defrag Maintenance & Parity Skill
