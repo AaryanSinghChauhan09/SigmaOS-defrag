@@ -1,6 +1,7 @@
 # Changelog
 
-## [0.1.0] - 2026-12-06
+## Unreleased
 
 ### Added
-- Initial SigmaOS defrag component
+
+- initial defrag component (2026-12-06, `d5ecbcc`)
