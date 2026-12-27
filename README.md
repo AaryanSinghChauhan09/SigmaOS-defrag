@@ -2,8 +2,8 @@
 
 - **Description:** Filesystem defragmentation/balancing — btrfs balance, f2fs defrag, ext4 e4defrag; filesystem-aware with interactive confirm.
 - **Kind:** system_tool
-- **Language:** Rust · **Maturity:** Stable
-- **Implementation:** Rust crate — 1 source file(s), ~50 non-empty LOC + shell tool(s): `sigmaos-defrag`
+- **Language:** shell · **Maturity:** Stable
+- **Implementation:** shell tool(s): `sigmaos-defrag`
 - **Tests:** `tests/` present
 - **Provides:** `storage_maintenance`
 
@@ -25,10 +25,6 @@ bash -n clean; status/analyze verified on ext4 root
 ## Quick start
 
 ```sh
-(no build recipe — see AGENTS.md)
-```
-
-```sh
 ./sigmaos-defrag --help
 ```
 
@@ -40,7 +36,8 @@ bash -n clean; status/analyze verified on ext4 root
 ## Build & Test
 
 ```sh
-(no build recipe — see AGENTS.md)
+bash -n sigmaos-defrag
+./sigmaos-defrag
 ```
 
 ## Agent notes
