@@ -2,6 +2,7 @@
 
 - [Home](Home.md)
 - [defrag_Wiki](defrag_Wiki.md) — SigmaOS-defrag Component Wiki
+- [Development-Plan](Development-Plan.md) — SigmaOS-defrag — Development Plan
 
 ## Fleet
 
